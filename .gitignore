@@ -1,0 +1,14 @@
+# Never commit the dashboard password
+variables.env
+*.env
+
+# Scrape folders (yymmdd-hhmm) and other local data: the repo is public and the dashboard is password-protected
+[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]/
+data/
+
+# Unencrypted dashboard (--save-plain): never publish
+2026 polling booth maps.html
+
+__pycache__/
+*.pyc
+.venv/

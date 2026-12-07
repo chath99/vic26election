@@ -60,6 +60,10 @@ On Databricks serverless, `cryptography`, `pandas` and `jinja2` are already inst
 
 ## How to run
 
+### On GitHub (automatic)
+
+The **Refresh dashboard** workflow in `.github/workflows/refresh-dashboard.yml` scrapes, builds and commits `index.html` every 2 hours. It reads the password from the `DASHBOARD_PASSWORD` Actions secret. See the README for setup.
+
 ### On Databricks (web terminal, or a `%sh` cell in any notebook on serverless)
 
 ```sh
