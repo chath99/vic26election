@@ -1,7 +1,7 @@
 name: Refresh dashboard
 
 # Scrape the ABC booth results, rebuild the encrypted dashboard and commit index.html.
-# The commit to main is what redeploys GitHub Pages.
+# The commit to main is what redeploys GitHub Pages (no extra step needed).
 
 on:
   schedule:
@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: write   # commit index.html
-  pages: write      # request a Pages build after the commit
 
 concurrency:
   group: refresh-dashboard
@@ -26,9 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -102,10 +101,3 @@ jobs:
             sleep $((i * 5))
           done
           exit 1
-
-      - name: Request a Pages build
-        if: steps.changed.outputs.changed == 'true'
-        continue-on-error: true   # Pages normally rebuilds from the push anyway
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --silent
