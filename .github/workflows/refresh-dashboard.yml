@@ -2,6 +2,10 @@ name: Refresh dashboard
 
 # Scrape the ABC booth results, rebuild the encrypted dashboard and commit index.html.
 # The commit to main is what redeploys GitHub Pages (no extra step needed).
+#
+# Scheduled runs stop after END_DATE (Melbourne time): the first scheduled run after it disables
+# this workflow. To restart it, re-enable it on the Actions tab and move END_DATE.
+# Runs started by hand ("Run workflow") still refresh after END_DATE.
 
 on:
   schedule:
@@ -13,15 +17,40 @@ on:
         type: boolean
         default: false
 
+env:
+  END_DATE: "2026-12-31"   # last day of scheduled refreshes, Melbourne time
+
 permissions:
   contents: write   # commit index.html
+  actions: write    # disable this workflow after END_DATE
 
 concurrency:
   group: refresh-dashboard
   cancel-in-progress: false
 
 jobs:
+  check-date:
+    runs-on: ubuntu-latest
+    outputs:
+      active: ${{ steps.date.outputs.active }}
+    steps:
+      - name: Still within the refresh period?
+        id: date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TODAY=$(TZ=Australia/Melbourne date +%F)
+          if [[ "$TODAY" > "$END_DATE" ]] && [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "::notice::Refresh period ended on $END_DATE; disabling this workflow."
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            gh workflow disable "${{ github.workflow }}" --repo "${{ github.repository }}"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+
   refresh:
+    needs: check-date
+    if: needs.check-date.outputs.active == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

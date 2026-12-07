@@ -11,6 +11,8 @@ The **Refresh dashboard** workflow (`.github/workflows/refresh-dashboard.yml`) r
 3. builds the encrypted dashboard (`build_encrypted_dashboard.py`) into `index.html`
 4. commits `index.html` and `.data-hash` to `main`, which redeploys GitHub Pages
 
+Scheduled refreshes end after **31 Dec 2026** (Melbourne time). The first scheduled run after that date disables the workflow, so it stops running. Until the workflow is disabled, runs you start by hand still refresh the dashboard after 31 Dec. To keep it going longer, change `END_DATE` near the top of the workflow file, and re-enable the workflow on the Actions tab if it has already been disabled.
+
 The run fails without committing anything if any seat can't be scraped, or if the build script's data checks fail. The site then keeps showing the last good version.
 
 Each run's scraped CSVs are kept for 30 days as a downloadable artifact on the workflow run, named `scrape-yymmdd-hhmm` in Melbourne time. They aren't committed, because this repo is public and the dashboard is password-protected.
