@@ -100,7 +100,8 @@ INITIAL_PARTY = 'ALP'
 # Step 10 demographics by booth catchment (Census 2021)
 DEMOG_MIN_VOTES = 200       # election-day booths with fewer formal votes get no catchment
 DEMOG_MIN_PERSONS = 100     # catchments with fewer usual residents show as missing, not 0
-DEMOG_DOT_RADIUS = 3.5        # booth dots on the demographics tab, coloured by leading primary party
+DEMOG_DOT_RADIUS = 3.5      # booth dots on the demographics tab, coloured by leading primary party
+DEMOG_OUTLINE_INSET_M = 150 # district winner outlines on the demographics tab sit this far inside the boundary
 DEMOG_CLASSES = 5           # quantile classes per variable
 DEMOG_HUE = COM['mid_blue'][800]
 DEMOG_RAMP_MIX = [0.12, 0.3, 0.5, 0.72, 1.0]  # how far each class is from white towards DEMOG_HUE
@@ -1115,6 +1116,20 @@ def build_dashboard(data_dir, district_shp, dop_dir, census_dir, demog_out=None,
     DemogChoropleth({'type': 'FeatureCollection', 'features': feats}, meta, list(var_def.variable).index(INITIAL_DEMOG),
                     name=swatch(DEMOG_HUE, 'box') + 'Census 2021 by booth catchment (choose below)').add_to(m10)
     add_district_outlines(m10)
+    # District outlines coloured by the winner after preferences (Step 9 run-off), drawn just inside each district so
+    # neighbours with different winners both show along a shared edge; one toggleable layer per party
+    inset = gdf_districts[['DISTRICT', 'geometry']].copy()
+    inset['geometry'] = inset.geometry.buffer(-DEMOG_OUTLINE_INSET_M).boundary.simplify(DEMOG_SIMPLIFY_M)
+    inset['winner'] = inset.DISTRICT.map(by_upper).map(pref_lead)
+    assert inset.winner.notna().all() and len(inset) == 88
+    inset = inset.to_crs(WGS84)
+    for p, n in inset.winner.value_counts().items():
+        colour = PARTY_COLOURS.get(p, MINOR_PARTY_COLOUR)
+        gj = {'type': 'FeatureCollection', 'features': [
+            {'type': 'Feature', 'properties': {},
+             'geometry': shapely.geometry.mapping(shapely.set_precision(g, 1e-5))} for g in inset[inset.winner == p].geometry]}
+        folium.GeoJson(gj, interactive=False, name=swatch(colour, 'line') + f'{p} won after preferences ({n} districts)',
+                       style_function=lambda f, c=colour: {'color': c, 'weight': 2.5, 'opacity': 0.95, 'fill': False}).add_to(m10)
     # Booth dots coloured by leading primary party (same leader as the booth maps), one toggleable layer per party
     used_pts = demog_booths.rename(columns={'lat': 'latitude', 'lon': 'longitude'})
     dot_lead = used_pts.booth_id.map(row_lead)
