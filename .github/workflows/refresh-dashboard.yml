@@ -99,11 +99,13 @@ jobs:
         id: changed
         run: |
           DATA_DIR="${{ steps.scrape.outputs.data_dir }}"
-          NEW=$(cat "$DATA_DIR/vic2026_booth_results_long.csv" "$DATA_DIR/vic2026_booth_map_sources.csv" | sha256sum | cut -d' ' -f1)
+          # Also hash the VEC preference data and the build script, so a change to either rebuilds the dashboard
+          NEW=$(cat "$DATA_DIR/vic2026_booth_results_long.csv" "$DATA_DIR/vic2026_booth_map_sources.csv" \
+                    vec-preferences/data/*.csv build_encrypted_dashboard.py | sha256sum | cut -d' ' -f1)
           OLD=$(cat .data-hash 2>/dev/null || true)
           echo "hash=$NEW" >> "$GITHUB_OUTPUT"
           if [ "$NEW" = "$OLD" ] && [ "${{ inputs.force }}" != "true" ]; then
-            echo "ABC data unchanged since the last build; nothing to do."
+            echo "Data and build script unchanged since the last build; nothing to do."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
