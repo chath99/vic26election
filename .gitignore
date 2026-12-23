@@ -4,7 +4,8 @@ variables.env
 
 # Scrape folders (yymmdd-hhmm) and other local data: the repo is public and the dashboard is password-protected
 [0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]/
-data/
+/data/
+vec-preferences/data/raw/
 
 # Unencrypted dashboard (--save-plain): never publish
 2026 polling booth maps.html

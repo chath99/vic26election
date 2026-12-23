@@ -38,6 +38,8 @@ DATA_DIR_PATTERN = re.compile(r'^\d{6}-\d{4}$')     # scrape folders are named y
 RESULTS_FILE = 'vic2026_booth_results_long.csv'
 SOURCES_FILE = 'vic2026_booth_map_sources.csv'
 DISTRICT_SHP_REL = 'STATE_ASSEMBLY_2022/STATE_ASSEMBLY_2022.shp'
+DOP_DIR_REL = 'vec-preferences/data'               # VEC distributions of preferences (vec-preferences/README.md)
+DOP_FILES = {'counts': 'vic2026_dop_counts.csv', 'flows': 'vic2026_dop_flows.csv', 'summary': 'vic2026_dop_summary.csv'}
 VICGRID = 'EPSG:7899'   # GDA2020 Vicgrid (metres), CRS of the district shapefile
 WGS84 = 'EPSG:4326'
 
@@ -389,9 +391,113 @@ class DistrictDrill(folium.map.Layer):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# Preference distribution (VEC): run-off per district, cross-checked against the VEC result
+# ----------------------------------------------------------------------------------------------------------------------
+def preference_runoffs(dop_dir):
+    """Full preferential count for every district, from first preferences and the VEC's transfers.
+
+    At each count the candidate with the fewest votes is excluded and their ballot papers are handed on as the VEC
+    distributed them, until two candidates remain. Checked against the VEC at every step: the VEC must have excluded
+    that same candidate (or one tied with them), the papers moved must equal their total, the running totals must match
+    the VEC's progressive totals, and the winner and winning party must match the VEC's declared result.
+    Returns {district: dict(...)} and stops the build on any mismatch."""
+    counts = pd.read_csv(os.path.join(dop_dir, DOP_FILES['counts']))
+    flows = pd.read_csv(os.path.join(dop_dir, DOP_FILES['flows']))
+    summary = pd.read_csv(os.path.join(dop_dir, DOP_FILES['summary'])).set_index('electorate')
+    out = {}
+    for d, g in counts.groupby('electorate'):
+        first = g[g.row_type == 'first_preferences'].set_index('candidate')
+        totals = first.votes.astype(int).to_dict()
+        code = first.party_code.to_dict()
+        formal = int(first.row_total.iloc[0])
+        f = flows[flows.electorate == d]
+        remaining, order, transfers, majority_count = list(first.index), [], {}, None
+        for c in range(1, int(f['count'].max()) + 1):
+            if majority_count is None and max(totals[x] for x in remaining) * 2 > formal:
+                majority_count = c - 1
+            lowest = min(totals[x] for x in remaining)
+            step = f[f['count'] == c]
+            out_cand = step.from_candidate.iloc[0]
+            assert totals[out_cand] == lowest, f'{d} count {c}: VEC excluded {out_cand} ({totals[out_cand]}) not the lowest ({lowest})'
+            assert int(step.ballot_papers.iloc[0]) == totals[out_cand], f'{d} count {c}: papers moved != total'
+            remaining.remove(out_cand)
+            order.append(out_cand)
+            transfers[out_cand] = {r.to_candidate: int(r.votes) for r in step.itertuples()}
+            for to, v in transfers[out_cand].items():
+                totals[to] += v
+            totals[out_cand] = 0
+            vec_tot = g[(g['count'] == c) & g.row_type.isin(['progressive_total', 'final_total'])]
+            assert all(totals[r.candidate] == int(r.votes) for r in vec_tot.itertuples()), f'{d} count {c}: totals differ'
+        if majority_count is None:
+            majority_count = len(order)
+        assert len(remaining) == 2, f'{d}: {len(remaining)} candidates left'
+        winner, runner_up = sorted(remaining, key=lambda x: -totals[x])
+        s = summary.loc[d]
+        assert winner == s.elected and code[winner] == s.elected_code, \
+            f'{d}: run-off winner {winner} ({code[winner]}) but VEC declared {s.elected} ({s.elected_code})'
+        out[d] = dict(formal=formal, first=first.votes.astype(int).to_dict(), code=code, order=order, transfers=transfers,
+                      winner=winner, runner_up=runner_up, final={x: totals[x] for x in remaining},
+                      majority_count=majority_count, vec_elected=s.elected, vec_party=s.elected_code)
+    return out
+
+
+def pref_colour(code):
+    """Party colour for a preference-distribution label; independents (labelled by surname) get the IND colour."""
+    return party_colour(code if re.fullmatch(r'[A-Z]+', code) else 'IND')
+
+
+def preference_grid_html(r):
+    """Hover heat map: one row per excluded candidate (in exclusion order), one column per candidate; each cell is the %
+    of that row's transferred ballot papers that went to the column. Darker = a bigger share."""
+    cols = [r['winner'], r['runner_up']] + r['order'][::-1]
+    gone = {}   # candidate -> exclusion step (columns excluded before a row's step can't receive)
+    for i, c in enumerate(r['order']):
+        gone[c] = i
+    cell = 'padding:2px 4px;text-align:right;min-width:30px;white-space:nowrap'
+    head = ''.join(f'<th style="padding:2px 4px;font-weight:bold;color:{pref_colour(r["code"][c])}">'
+                   f'{html.escape(r["code"][c])}</th>' for c in cols)
+    body = ''
+    for i, src in enumerate(r['order']):
+        sent = sum(r['transfers'][src].values())
+        tds = ''
+        for c in cols:
+            if c == src:
+                tds += f'<td style="{cell};color:{COM["grey"][300]}">&ndash;</td>'
+            elif c in gone and gone[c] < i:
+                tds += f'<td style="{cell}"></td>'
+            else:
+                s = r['transfers'][src].get(c, 0) / sent if sent else 0
+                ink = 'white' if s >= 0.5 else COM['grey'][800]
+                tds += f'<td style="{cell};background:{mix_white(PRIMARY, s)};color:{ink}">{s:.0%}</td>'
+        body += (f'<tr><th style="padding:2px 6px 2px 0;text-align:left;white-space:nowrap">'
+                 f'<span style="color:{pref_colour(r["code"][src])}">{html.escape(r["code"][src])}</span>'
+                 f' <span style="font-weight:normal;color:{COM["grey"][400]}">{sent:,}</span></th>{tds}</tr>')
+    return (f'<table style="font-size:10px;margin-top:6px;border-collapse:collapse">'
+            f'<tr><th style="padding:2px 6px 2px 0;text-align:left;font-weight:normal;color:{COM["grey"][400]}">'
+            f'From (ballots) &darr; / to &rarr;</th>{head}</tr>{body}</table>')
+
+
+def preference_tooltip(d, r):
+    w, l, formal = r['winner'], r['runner_up'], r['formal']
+    fw = max(r['first'], key=r['first'].get)
+    name = lambda c: html.escape(c.split(',')[0].title())
+    behind = (f'<br>Trailed on first preferences: {html.escape(r["code"][fw])} led with {r["first"][fw] / formal:.1%}'
+              if fw != w else '')
+    return (f'<b>{html.escape(d)}</b> district: <b style="color:{pref_colour(r["code"][w])}">{html.escape(r["code"][w])}</b> wins after preferences'
+            f'<br>{name(w)} ({html.escape(r["code"][w])}) {r["final"][w]:,} ({r["final"][w] / formal:.1%}) v '
+            f'{name(l)} ({html.escape(r["code"][l])}) {r["final"][l]:,} ({r["final"][l] / formal:.1%}); '
+            f'margin {r["final"][w] - r["final"][l]:,} votes'
+            f'<br>First preferences: {name(w)} {r["first"][w] / formal:.1%}' + behind +
+            f'<br><span style="color:{COM["grey"][400]}">Matches the VEC declared result ({name(r["vec_elected"])}, {html.escape(r["vec_party"])})</span>'
+            + preference_grid_html(r) +
+            f'<span style="font-size:10px;color:{COM["grey"][400]}">Each row: where that candidate\'s ballot papers went when '
+            f'they were excluded (later rows include preferences they had received)</span>')
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # Build the dashboard (notebook cells Q1 to 'Export: HTML dashboard')
 # ----------------------------------------------------------------------------------------------------------------------
-def build_dashboard(data_dir, district_shp, include_evc=False):
+def build_dashboard(data_dir, district_shp, dop_dir, include_evc=False):
     """Return the full (unencrypted) dashboard HTML: 4 tabs, one folium map per tab."""
     # --- Load data -----------------------------------------------------------------------------------------------
     df_results = pd.read_csv(os.path.join(data_dir, RESULTS_FILE))
@@ -701,10 +807,32 @@ def build_dashboard(data_dir, district_shp, include_evc=False):
     DistrictZoom(gdf_districts).add_to(m8)
     finish_map(m8)
 
+    # --- Step 9: preference distribution (VEC): districts by run-off winner, flow heat map on hover --------------------
+    runoffs = preference_runoffs(dop_dir)
+    assert set(d.upper() for d in runoffs) == set(gdf_dist_simple.DISTRICT), \
+        set(d.upper() for d in runoffs) ^ set(gdf_dist_simple.DISTRICT)
+    by_upper = {d.upper(): d for d in runoffs}
+    pref_lead = pd.Series({d: r['code'][r['winner']] for d, r in runoffs.items()})
+    pref_counts = pref_lead.value_counts()
+    log(f'Step 9 preference run-offs: all {len(runoffs)} match the VEC declared result; seats by winning party: '
+        f'{pref_counts.to_dict()}; won from behind on first preferences: '
+        f'{sum(max(r["first"], key=r["first"].get) != r["winner"] for r in runoffs.values())}')
+    m9 = new_map()
+    for p in pref_counts.index:
+        feats = [{'type': 'Feature', 'geometry': shapely.geometry.mapping(shapely.set_precision(r.geometry, 1e-5)),
+                  'properties': {'t': preference_tooltip(by_upper[r.DISTRICT], runoffs[by_upper[r.DISTRICT]])}}
+                 for r in gdf_dist_simple.itertuples() if pref_lead[by_upper[r.DISTRICT]] == p]
+        colour = party_colour(p)
+        HoverCells({'type': 'FeatureCollection', 'features': feats}, colour,
+                   name=swatch(colour, 'box') + f'{p} wins ({pref_counts[p]} districts)', opacity=0.7).add_to(m9)
+    add_district_outlines(m9)
+    DistrictZoom(gdf_districts).add_to(m9)
+    finish_map(m9)
+
     # --- Dashboard page: one tab per map, each map a full folium page in its own iframe (srcdoc) ----------------------
     # Inactive tabs are hidden with visibility (not display:none) so Leaflet keeps its size and tiles draw correctly.
     tabs = [('Leading party by booth', m5), ('Party primary vote share', m6), ('Early vote centres', m7),
-            ('Districts', m8)]
+            ('Districts', m8), ('Preference distribution', m9)]
     t_upd = pd.to_datetime(df_sources.abc_updated.max())
     updated = f'{t_upd.day} {t_upd:%b %Y %H:%M}'
     counted_range = f'{df_sources.counted_pct.min():.0f}-{df_sources.counted_pct.max():.0f}%'   # from the data
@@ -737,7 +865,9 @@ def build_dashboard(data_dir, district_shp, include_evc=False):
   <div class="note">ABC results as at {updated} (count in progress, {counted_range} counted per electorate). The first two tabs show
   election-day booths, the third early vote centres, the fourth districts (booths and early vote centres added up).
   Shaded areas are each site's Voronoi (nearest-site) area or the district: hover an area for results. Click an area on
-  the early vote centre tab to show the districts it counted for, or a district to show its booths and early vote centres.</div>
+  the early vote centre tab to show the districts it counted for, or a district to show its booths and early vote centres.
+  The preference distribution tab uses the VEC's final distribution of preferences: hover a district to see where each
+  excluded candidate's votes went.</div>
   <nav>{tab_buttons}</nav>
 </header>
 <main>{tab_frames}</main>
@@ -851,6 +981,7 @@ def main(argv=None):
     ap.add_argument('--data-dir', help='Scrape folder, absolute or relative to the project folder '
                                        '(default: newest yymmdd-hhmm folder)')
     ap.add_argument('--district-shp', help=f'District boundary shapefile (default: <project>/{DISTRICT_SHP_REL})')
+    ap.add_argument('--dop-dir', help=f'VEC preference distribution folder (default: <project>/{DOP_DIR_REL})')
     ap.add_argument('--env-file', help=f'.env file holding {ENV_KEY}= (default: <project>/{ENV_FILE_NAME})')
     ap.add_argument('--out', help=f'Encrypted output file (default: <project>/{ENCRYPTED_FILE_NAME})')
     ap.add_argument('--save-plain', nargs='?', const='', metavar='PATH',
@@ -867,10 +998,12 @@ def main(argv=None):
         if data_dir is None:
             sys.exit(f'No yymmdd-hhmm data folder with {RESULTS_FILE} found in {project_dir}; use --data-dir.')
     district_shp = args.district_shp or os.path.join(project_dir, DISTRICT_SHP_REL)
+    dop_dir = args.dop_dir or os.path.join(project_dir, DOP_DIR_REL)
     env_file = args.env_file or os.path.join(project_dir, ENV_FILE_NAME)
     out_file = args.out or os.path.join(project_dir, ENCRYPTED_FILE_NAME)
 
-    for path in (os.path.join(data_dir, RESULTS_FILE), os.path.join(data_dir, SOURCES_FILE), district_shp):
+    for path in (os.path.join(data_dir, RESULTS_FILE), os.path.join(data_dir, SOURCES_FILE), district_shp,
+                 *(os.path.join(dop_dir, f) for f in DOP_FILES.values())):
         if not os.path.exists(path):
             sys.exit(f'Missing input: {path}')
 
@@ -882,7 +1015,7 @@ def main(argv=None):
         sys.exit(f'Use a password of at least {MIN_PASSWORD_LENGTH} characters')
 
     log(f'Data folder: {data_dir}')
-    dashboard_html = build_dashboard(data_dir, district_shp, include_evc=args.include_evc)
+    dashboard_html = build_dashboard(data_dir, district_shp, dop_dir, include_evc=args.include_evc)
 
     if args.save_plain is not None:
         plain_file = args.save_plain or os.path.join(project_dir, PLAIN_FILE_NAME)

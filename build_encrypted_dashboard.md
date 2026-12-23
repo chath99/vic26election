@@ -9,12 +9,13 @@ Builds the password-protected **2026 Victorian state election polling booth dash
 | `index.html`: the encrypted unlock page (about 2.7 MB) | project folder | Yes, upload this one to GitHub Pages |
 | `2026 polling booth maps.html`: the unencrypted dashboard (about 21 MB) | project folder, only written with `--save-plain` | No |
 
-The dashboard has 4 tabs, each holding an interactive Leaflet (folium) map:
+The dashboard has 5 tabs, each holding an interactive Leaflet (folium) map:
 
 1. **Leading party by booth**: Voronoi (nearest-booth) areas around election-day booth locations, shaded by the leading party. Hover an area to see the booth's results bar chart.
 2. **Party primary vote share**: the same areas shaded by one party's share (ALP, LIB, GRN, NAT, ONP or Other), picked from a drop-down.
 3. **Early vote centres**: Voronoi areas around EVC sites, shaded by the site-total leader. Click an area to show the districts it counted for.
 4. **Districts**: the 88 Assembly districts shaded by leader (booth and EVC votes added up). Click a district to see its booths and EVCs, then click a point to see its Voronoi area.
+5. **Preference distribution**: the 88 districts shaded by the party that wins after preferences, from the VEC's final distribution of preferences (`vec-preferences/`). Hover a district to see the final two, the margin, and a heat map of where each excluded candidate's ballot papers went: rows are the excluded candidates in exclusion order, columns are the candidates they went to, and each cell is the % of that transfer, darker for a bigger share.
 
 The header note (ABC update time and the counted % range) comes from the data, not from typed-in values.
 
@@ -24,6 +25,7 @@ The header note (ABC update time and the counted % range) comes from the data, n
    * `<data folder>/vic2026_booth_results_long.csv`: booth results (each booth's top 5 plus `Others`, as %, plus booth totals and lat/lon), from `abc-scraper/vic2026_booth_scraper.py`.
    * `<data folder>/vic2026_booth_map_sources.csv`: count status per electorate (`counted_pct`, `in_doubt`, `abc_updated`).
    * `STATE_ASSEMBLY_2022/STATE_ASSEMBLY_2022.shp`: the 2022 district boundaries, which are reused for 2026.
+   * `vec-preferences/data/vic2026_dop_*.csv`: the VEC distributions of preferences (see `vec-preferences/README.md`), for the preference distribution tab. Override with `--dop-dir`.
    * If you don't pass `--data-dir`, the data folder is the **newest** `yymmdd-hhmm` folder (for example `261203-0923`) that holds the results CSV.
 2. **Prep** (same logic and same checks as the notebook):
    * EVCs are excluded from the Step 5/6 booth maps unless you pass `--include-evc`.
@@ -34,6 +36,7 @@ The header note (ABC update time and the counted % range) comes from the data, n
    * The ABC `Others` group can't lead.
    * Voronoi cells are clipped to the Victoria outline.
    * The `assert` checks stop the run if the data looks wrong (for example, shares don't add to 100%, cells don't cover the state, or fewer than 88 districts).
+   * Preference run-off (Step 9): for each district the script runs the count itself, excluding the lowest candidate each round and handing their ballot papers on as the VEC distributed them, until two remain. It stops the run unless the VEC excluded that same candidate at every count, every running total matches the VEC's, and the winner and winning party match the VEC's declared member.
 3. **Dashboard page**: each map is rendered as a full folium page inside an iframe (`srcdoc`), one tab per map.
 4. **Encryption**: the page is gzip-compressed, then encrypted with **AES-256-GCM**. The key is derived from the password with **PBKDF2-SHA256** (600,000 rounds, random 16-byte salt, random 12-byte IV). The saved `index.html` holds only base64 ciphertext and an unlock form. The browser decrypts it with Web Crypto and `DecompressionStream`, so it must be served over https, which GitHub Pages does.
 5. **Checks before saving**:
@@ -115,6 +118,7 @@ The script prints a short summary you can check after each refresh:
 * the ABC update time
 * booths not yet reported
 * leaders by booth location (Step 5), by EVC site (Step 7) and by district (Step 8)
+* seats won after preferences, all checked against the VEC (Step 9)
 * the dashboard size and the encrypted file size
 
 ## Keeping it in sync with the notebook
