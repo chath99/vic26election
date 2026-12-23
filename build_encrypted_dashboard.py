@@ -25,6 +25,7 @@ import folium
 import geopandas as gpd
 import pandas as pd
 import shapely
+import shapely.ops
 from branca.element import MacroElement
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from jinja2 import Template
@@ -40,6 +41,9 @@ SOURCES_FILE = 'vic2026_booth_map_sources.csv'
 DISTRICT_SHP_REL = 'STATE_ASSEMBLY_2022/STATE_ASSEMBLY_2022.shp'
 DOP_DIR_REL = 'vec-preferences/data'               # VEC distributions of preferences (vec-preferences/README.md)
 DOP_FILES = {'counts': 'vic2026_dop_counts.csv', 'flows': 'vic2026_dop_flows.csv', 'summary': 'vic2026_dop_summary.csv'}
+CENSUS_DIR_REL = 'census-analysis/data'           # 2021 Census, from census-analysis/prepare_census.py (its README)
+CENSUS_FILES = {'sa1': 'sa1_census_2021_vic.csv', 'mb': 'mb_2021_vic.csv', 'vars': 'census_variables.csv'}
+DEMOG_FILE = 'booth_demographics_2021.csv'         # Step 10 output: booths x demographics (written to the data folder)
 VICGRID = 'EPSG:7899'   # GDA2020 Vicgrid (metres), CRS of the district shapefile
 WGS84 = 'EPSG:4326'
 
@@ -92,6 +96,17 @@ RAMP_MIX = [0.12, 0.3, 0.45, 0.6, 0.8, 1.0]   # how far each class is from white
 NOT_STOOD_COLOUR = COM['grey'][100]           # party not in the booth's ABC top 5
 CHORO_OPACITY = 0.75
 INITIAL_PARTY = 'ALP'
+
+# Step 10 demographics by booth catchment (Census 2021)
+DEMOG_MIN_VOTES = 200       # election-day booths with fewer formal votes get no catchment
+DEMOG_MIN_PERSONS = 100     # catchments with fewer usual residents show as missing, not 0
+DEMOG_CLASSES = 5           # quantile classes per variable
+DEMOG_HUE = COM['mid_blue'][800]
+DEMOG_RAMP_MIX = [0.12, 0.3, 0.5, 0.72, 1.0]  # how far each class is from white towards DEMOG_HUE
+DEMOG_MISSING_COLOUR = COM['grey'][200]
+DEMOG_SIMPLIFY_M = 60       # catchment simplification tolerance (metres, as one coverage)
+DEMOG_AREA_TOL = 1e-6       # catchments must cover each district (and not overlap) to this share of its area
+INITIAL_DEMOG = 'pct_bachelor_plus'
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -322,6 +337,82 @@ class PartyChoropleth(folium.map.Layer):
         self.opacity = opacity
 
 
+class DemogChoropleth(folium.map.Layer):
+    """Booth catchments filled by one Census variable, with a drop-down + legend (bottom left) like PartyChoropleth.
+    Each feature holds every variable's value once (properties.v, in the order of vars); the colours come from each
+    variable's quantile edges, so changing the variable only restyles the one layer. Missing values (too few residents,
+    or no median) are grey. Hover: booth, district, persons, the chosen variable in bold, then all the variables."""
+    _template = Template("""
+    {% macro script(this, kwargs) %}
+    var {{ this.get_name() }}_meta = {{ this.meta }};
+    var {{ this.get_name() }}_sel = {{ this.initial }};
+    var {{ this.get_name() }}_fmt = function(m, x) {
+        if (x === null) { return 'no data'; }
+        if (m.unit === '%') { return (x * 100).toFixed(1) + '%'; }
+        if (m.unit === '$/week') { return '$' + Math.round(x).toLocaleString('en-AU') + '/week'; }
+        return x.toFixed(1) + ' ' + m.unit;
+    };
+    var {{ this.get_name() }}_colour = function(f) {
+        var m = {{ this.get_name() }}_meta[{{ this.get_name() }}_sel], x = f.properties.v[{{ this.get_name() }}_sel];
+        if (x === null) { return {{ this.missing }}; }
+        var i = 0;
+        while (i < m.edges.length - 2 && x >= m.edges[i + 1]) { i++; }
+        return m.colours[i];
+    };
+    var {{ this.get_name() }}_style = function(f) {
+        return {fillColor: {{ this.get_name() }}_colour(f), fillOpacity: {{ this.opacity }}, color: 'white', weight: 0.4};
+    };
+    var {{ this.get_name() }} = L.geoJSON({{ this.data }}, {
+        style: {{ this.get_name() }}_style,
+        onEachFeature: function(f, lyr) {
+            lyr.bindTooltip(function() {
+                var meta = {{ this.get_name() }}_meta, k = {{ this.get_name() }}_sel, p = f.properties;
+                var rows = meta.map(function(m, i) {
+                    return '<tr' + (i === k ? ' style="font-weight:bold"' : '') + '><td style="padding-right:8px">' + m.label +
+                           '</td><td style="text-align:right">' + {{ this.get_name() }}_fmt(m, p.v[i]) + '</td></tr>';
+                }).join('');
+                var note = p.p < {{ this.min_persons }} ? '<br><i>Fewer than {{ this.min_persons }} residents: no data shown</i>' : '';
+                return '<b>' + p.n + '</b><br>' + p.d + ' district<br>' + Math.round(p.p).toLocaleString('en-AU') +
+                       ' residents (2021)' + note + '<br><b>' + meta[k].label + ': ' + {{ this.get_name() }}_fmt(meta[k], p.v[k]) +
+                       '</b><table style="font-size:10px;margin-top:4px;border-collapse:collapse">' + rows + '</table>';
+            }, {sticky: true});
+        }
+    });
+    {{ this.get_name() }}.addTo({{ this._parent.get_name() }});
+    (function() {
+        var map = {{ this._parent.get_name() }}, lyr = {{ this.get_name() }}, meta = {{ this.get_name() }}_meta;
+        var ctl = L.control({position: 'bottomleft'});
+        ctl.onAdd = function() {
+            var div = L.DomUtil.create('div', 'leaflet-bar');
+            div.style.background = 'white'; div.style.padding = '6px 8px'; div.style.fontSize = '12px';
+            var opts = meta.map(function(m, i) {
+                return '<option value="' + i + '"' + (i === {{ this.initial }} ? ' selected' : '') + '>' + m.label + '</option>'; }).join('');
+            div.innerHTML = '<b>Census 2021 by booth catchment</b><br><select class="demog-select" style="font-size:12px;margin:4px 0">' +
+                            opts + '</select><div class="demog-legend"></div>';
+            var leg = div.querySelector('.demog-legend');
+            leg.innerHTML = meta[{{ this.initial }}].legend;
+            L.DomEvent.disableClickPropagation(div);
+            L.DomEvent.disableScrollPropagation(div);
+            div.querySelector('select').onchange = function(e) {
+                {{ this.get_name() }}_sel = parseInt(e.target.value, 10);
+                lyr.setStyle({{ this.get_name() }}_style);
+                leg.innerHTML = meta[{{ this.get_name() }}_sel].legend;
+            };
+            return div;
+        };
+        ctl.addTo(map);
+    })();
+    {% endmacro %}
+    """)
+
+    def __init__(self, geojson, meta, initial, name, opacity=0.75, missing=DEMOG_MISSING_COLOUR,
+                 min_persons=DEMOG_MIN_PERSONS):
+        super().__init__(name=name, overlay=True, control=True, show=True)
+        self._name = 'DemogChoropleth'
+        self.data, self.meta, self.initial = json.dumps(geojson, separators=(',', ':')), json.dumps(meta), initial
+        self.opacity, self.missing, self.min_persons = opacity, json.dumps(missing), min_persons
+
+
 class DrillData(MacroElement):
     """Booth/EVC points per district and their Voronoi cells, stored once on the map for the DistrictDrill layers."""
     _template = Template("""
@@ -505,10 +596,136 @@ def preference_tooltip(d, r):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# Census 2021 demographics by election-day booth catchment (Step 10)
+# ----------------------------------------------------------------------------------------------------------------------
+def booth_catchments(df_results, gdf_districts):
+    """Election-day booths (no EVCs, at least DEMOG_MIN_VOTES formal votes), one row per (electorate_code, booth_id),
+    and their catchments: a Voronoi of each district's own booths, clipped to that district. Booths at the same spot in
+    a district share one catchment; a booth outside the district it serves is moved to the nearest point just inside it
+    (for the Voronoi only). Returns (booths, catchments), both in VICGRID; booths.catchment_id indexes catchments."""
+    b = df_results.drop_duplicates(['electorate_code', 'booth_id'])[
+        ['electorate_code', 'electorate', 'booth_id', 'booth', 'lat', 'lon', 'booth_total_votes']].copy()
+    n_all, n_evc = len(b), b.booth.str.contains(r'\bEVC\b', regex=True).sum()
+    b = b[~b.booth.str.contains(r'\bEVC\b', regex=True)]
+    n_small = (b.booth_total_votes.fillna(0) < DEMOG_MIN_VOTES).sum()
+    b = b[b.booth_total_votes.fillna(0) >= DEMOG_MIN_VOTES].reset_index(drop=True)
+    b = gpd.GeoDataFrame(b, geometry=gpd.points_from_xy(b.lon, b.lat), crs=WGS84).to_crs(VICGRID)
+    dist_geom = gdf_districts.set_index(gdf_districts.DISTRICT.str.upper()).geometry.make_valid()
+    assert set(b.electorate.str.upper()) <= set(dist_geom.index)
+
+    cells, moved = [], 0
+    b['catchment_id'] = -1
+    for d, g in b.groupby(b.electorate.str.upper()):
+        poly = dist_geom[d]
+        inner = None
+        pts = []
+        for p in g.geometry:
+            if not poly.contains(p):
+                inner = poly.buffer(-5) if inner is None else inner
+                p = shapely.ops.nearest_points(inner, p)[0]
+                moved += 1
+            pts.append(p)
+        key = pd.Series([(round(p.x, 1), round(p.y, 1)) for p in pts], index=g.index)
+        locs = list(dict.fromkeys(key))   # unique locations, in order
+        if len(locs) == 1:
+            vor = [poly]
+        else:
+            vor = list(voronoi_polygons(MultiPoint(locs), extend_to=poly.envelope.buffer(10_000), ordered=True).geoms)
+            assert len(vor) == len(locs)
+        start = len(cells)
+        for loc, cell in zip(locs, vor):
+            c = cell.intersection(poly)
+            assert not c.is_empty and c.distance(shapely.Point(loc)) < 1, d   # holds its own booth
+            cells.append({'district': d, 'geometry': c})
+        b.loc[g.index, 'catchment_id'] = [start + locs.index(k) for k in key]
+        # The district's catchments cover it, with no overlaps
+        area = poly.area
+        parts = [c['geometry'] for c in cells[start:]]
+        assert abs(sum(p.area for p in parts) - area) / area < DEMOG_AREA_TOL, f'{d}: catchments do not cover the district'
+        assert abs(shapely.union_all(parts).area - area) / area < DEMOG_AREA_TOL, f'{d}: catchments overlap'
+    catchments = gpd.GeoDataFrame(cells, geometry='geometry', crs=VICGRID)
+    assert (b.catchment_id >= 0).all() and b.catchment_id.isin(catchments.index).all()   # every booth has a catchment
+    log(f'Step 10 booths: {n_all:,} booth rows; {n_evc} EVC rows and {n_small} booths under {DEMOG_MIN_VOTES} formal '
+        f'votes left out; {len(b):,} election-day booths in {len(catchments):,} catchments '
+        f'({moved} booths outside their district moved just inside it for the Voronoi)')
+    return b, catchments
+
+
+def allocate_census(catchments, census_dir):
+    """Census 2021 counts per catchment. Each mesh block goes to the catchment holding its point; each SA1's counts are
+    split across catchments in proportion to its mesh block persons (dwellings for dwelling-based variables), then
+    numerators and denominators are added up per catchment and divided. Medians: person-weighted mean of the SA1
+    medians. Returns (per-catchment DataFrame, variables DataFrame, Victorian persons total)."""
+    var_def = pd.read_csv(os.path.join(census_dir, CENSUS_FILES['vars']))
+    sa1 = pd.read_csv(os.path.join(census_dir, CENSUS_FILES['sa1']), dtype={'SA1_CODE_2021': str}).set_index('SA1_CODE_2021')
+    mb = pd.read_csv(os.path.join(census_dir, CENSUS_FILES['mb']), dtype={'MB_CODE_2021': str, 'SA1_CODE_2021': str})
+    vic_persons = mb.persons.sum()
+
+    # Mesh block -> catchment (point in polygon; points just outside every district, e.g. on the coast, go to the nearest)
+    pts = mb[mb.x.notna()]
+    pts = gpd.GeoDataFrame(pts, geometry=gpd.points_from_xy(pts.x, pts.y), crs=VICGRID)
+    hit = gpd.sjoin(pts, catchments[['geometry']], predicate='intersects', how='left')
+    hit = hit[~hit.index.duplicated()]
+    off = hit.index_right.isna()
+    if off.any():
+        near = gpd.sjoin_nearest(pts[off], catchments[['geometry']], how='left')
+        hit.loc[off, 'index_right'] = near[~near.index.duplicated()].index_right
+    mb = mb.join(hit.index_right.rename('catchment_id')).dropna(subset=['catchment_id'])
+    mb['catchment_id'] = mb.catchment_id.astype(int)
+
+    # SA1 -> catchment weights: share of the SA1's mesh block persons (or dwellings) in each catchment; an SA1 with
+    # none falls back to the other count, then to an equal split over its mesh blocks
+    def weights(first, second):
+        g = mb.groupby('SA1_CODE_2021')
+        w = mb[first].where(g[first].transform('sum') > 0, mb[second])
+        w = w.where(w.groupby(mb.SA1_CODE_2021).transform('sum') > 0, 1.0)
+        w = w / w.groupby(mb.SA1_CODE_2021).transform('sum')
+        return mb.assign(w=w).groupby(['SA1_CODE_2021', 'catchment_id'], as_index=False).w.sum()
+    w = {'persons': weights('persons', 'dwellings'), 'dwellings': weights('dwellings', 'persons')}
+    assert all(abs(x.groupby('SA1_CODE_2021').w.sum() - 1).max() < 1e-9 for x in w.values())
+
+    out = mb.groupby('catchment_id')[['persons', 'dwellings']].sum().reindex(catchments.index, fill_value=0)
+    pw = mb.groupby(['SA1_CODE_2021', 'catchment_id'], as_index=False).persons.sum()   # median weights
+    for v in var_def.itertuples():
+        if v.type == 'share':
+            a = w[v.basis].join(sa1[[f'{v.variable}_num', f'{v.variable}_den']], on='SA1_CODE_2021')
+            for part in ('num', 'den'):
+                col = f'{v.variable}_{part}'
+                out[col] = (a[col] * a.w).groupby(a.catchment_id).sum().reindex(out.index, fill_value=0)
+            out[v.variable] = out[f'{v.variable}_num'] / out[f'{v.variable}_den'].where(out[f'{v.variable}_den'] > 0)
+        else:
+            a = pw.join(sa1[v.variable], on='SA1_CODE_2021').dropna(subset=[v.variable])
+            out[f'{v.variable}_weight'] = a.groupby('catchment_id').persons.sum().reindex(out.index, fill_value=0)
+            out[v.variable] = ((a[v.variable] * a.persons).groupby(a.catchment_id).sum().reindex(out.index)
+                               / out[f'{v.variable}_weight'].where(out[f'{v.variable}_weight'] > 0))
+    few = out.persons < DEMOG_MIN_PERSONS
+    out.loc[few, list(var_def.variable)] = float('nan')   # too few residents: missing, not 0
+    shares = out[var_def.variable[var_def.type == 'share']]
+    assert ((shares >= 0) & (shares <= 1) | shares.isna()).all().all()
+    return out, var_def, vic_persons
+
+
+def demog_breaks(values, k=DEMOG_CLASSES):
+    """Quantile class edges (k classes, fewer if values repeat) of the non-missing values."""
+    v = values.dropna()
+    edges = sorted(set(v.quantile([i / k for i in range(k + 1)]).round(6)))
+    return edges if len(edges) > 1 else [edges[0], edges[0] + 1e-6]
+
+
+def demog_fmt(x, unit):
+    if unit == '%':
+        return f'{x * 100:.1f}%'
+    if unit == '$/week':
+        return f'${x:,.0f}'
+    return f'{x:.1f}'
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # Build the dashboard (notebook cells Q1 to 'Export: HTML dashboard')
 # ----------------------------------------------------------------------------------------------------------------------
-def build_dashboard(data_dir, district_shp, dop_dir, include_evc=False):
-    """Return the full (unencrypted) dashboard HTML: 4 tabs, one folium map per tab."""
+def build_dashboard(data_dir, district_shp, dop_dir, census_dir, demog_out=None, include_evc=False):
+    """Return the full (unencrypted) dashboard HTML: one folium map per tab. Also writes the Step 10 booth
+    demographics CSV to the data folder (and to demog_out, if given)."""
     # --- Load data -----------------------------------------------------------------------------------------------
     df_results = pd.read_csv(os.path.join(data_dir, RESULTS_FILE))
     log(f'Results: {len(df_results):,} rows, {df_results.booth_id.nunique():,} booths, '
@@ -839,10 +1056,75 @@ def build_dashboard(data_dir, district_shp, dop_dir, include_evc=False):
     DistrictZoom(gdf_districts).add_to(m9)
     finish_map(m9)
 
+    # --- Step 10: Census 2021 demographics by election-day booth catchment (Voronoi within each district) -------------
+    demog_booths, catchments = booth_catchments(df_results, gdf_districts)
+    cstats, var_def, vic_persons = allocate_census(catchments, census_dir)
+    allocated = cstats.persons.sum()
+    assert abs(allocated / vic_persons - 1) < 0.005, f'Persons allocated {allocated:,} v Victoria {vic_persons:,}'
+    n_missing = int((cstats.persons < DEMOG_MIN_PERSONS).sum())
+    log(f'Step 10 Census 2021: {len(demog_booths):,} booths used, {len(catchments):,} catchments; '
+        f'{allocated:,.0f} persons allocated ({allocated / vic_persons:.2%} of the Victorian total {vic_persons:,}); '
+        f'{n_missing} catchments with fewer than {DEMOG_MIN_PERSONS} persons shown as missing')
+
+    # Booths x demographics table (joins to the results CSV on electorate_code + booth_id)
+    var_cols = []
+    for v in var_def.itertuples():
+        var_cols += ([v.variable, f'{v.variable}_num', f'{v.variable}_den'] if v.type == 'share'
+                     else [v.variable, f'{v.variable}_weight'])
+    catch_tbl = cstats.assign(catchment_area_km2=(catchments.area / 1e6).round(3))
+    demog = (demog_booths.drop(columns='geometry')
+             .join(catch_tbl[['catchment_area_km2', 'persons'] + var_cols], on='catchment_id')
+             .assign(booths_in_catchment=lambda x: x.groupby('catchment_id').booth_id.transform('size')))
+    demog = demog[['electorate_code', 'electorate', 'booth_id', 'booth', 'lat', 'lon', 'catchment_id', 'booths_in_catchment',
+                   'catchment_area_km2', 'persons'] + var_cols]
+    for c in var_cols:
+        demog[c] = demog[c].round(5 if c in set(var_def.variable[var_def.type == 'share']) else 1)
+    assert not demog.duplicated(['electorate_code', 'booth_id']).any()
+    for path in dict.fromkeys(p for p in (os.path.join(data_dir, DEMOG_FILE), demog_out) if p):
+        demog.to_csv(path, index=False)
+        log(f'Step 10: wrote {path} ({len(demog):,} booths x {len(var_def)} variables)')
+
+    # Map: one GeoJSON layer, every variable's value in each feature, recoloured in the browser
+    names = demog_booths.groupby('catchment_id').booth.agg(lambda x: ' / '.join(dict.fromkeys(x)))
+    dist_label = gdf_districts.set_index(gdf_districts.DISTRICT.str.upper()).district_label
+    simple = gpd.GeoSeries(shapely.coverage_simplify(catchments.geometry.values, DEMOG_SIMPLIFY_M),
+                           index=catchments.index, crs=VICGRID).to_crs(WGS84)
+    ramp = [mix_white(DEMOG_HUE, t) for t in DEMOG_RAMP_MIX]
+    meta = []
+    for v in var_def.itertuples():
+        edges = demog_breaks(cstats[v.variable])
+        cols = ramp if len(edges) - 1 == len(ramp) else [ramp[round(i * (len(ramp) - 1) / max(len(edges) - 2, 1))]
+                                                          for i in range(len(edges) - 1)]
+        unit_lbl = '' if v.unit == '%' else f' ({v.unit})'
+        legend = (f'<span style="color:{COM["grey"][400]}">{html.escape(v.label)}{html.escape(unit_lbl)}, '
+                  f'quantiles of catchments</span><br>'
+                  + ''.join(f'{swatch(c, "box")}{demog_fmt(lo, v.unit)} to {demog_fmt(hi, v.unit)}<br>'
+                            for c, lo, hi in zip(cols, edges[:-1], edges[1:]))
+                  + f'{swatch(DEMOG_MISSING_COLOUR, "box")}No data (fewer than {DEMOG_MIN_PERSONS} residents)')
+        meta.append({'label': html.escape(v.label), 'unit': v.unit, 'edges': edges, 'colours': cols, 'legend': legend})
+    feats = []
+    for cid, geom in simple.items():
+        r = cstats.loc[cid]
+        vals = [None if pd.isna(r[v.variable]) else round(float(r[v.variable]), 4 if v.type == 'share' else 1)
+                for v in var_def.itertuples()]
+        feats.append({'type': 'Feature', 'geometry': shapely.geometry.mapping(shapely.set_precision(geom, 1e-5)),
+                      'properties': {'n': html.escape(names[cid]), 'd': html.escape(dist_label[catchments.at[cid, 'district']]),
+                                     'p': round(float(r.persons)), 'v': vals}})
+    m10 = new_map()
+    DemogChoropleth({'type': 'FeatureCollection', 'features': feats}, meta, list(var_def.variable).index(INITIAL_DEMOG),
+                    name=swatch(DEMOG_HUE, 'box') + 'Census 2021 by booth catchment (choose below)').add_to(m10)
+    add_district_outlines(m10)
+    used_pts = demog_booths.drop_duplicates('catchment_id').rename(columns={'lat': 'latitude', 'lon': 'longitude'})
+    CompactPoints(used_pts, None, [2] * len(used_pts), [COM['grey'][700]] * len(used_pts), interactive=False,
+                  stroke=COM['grey'][700], weight=1, fill_opacity=0, show=False,
+                  name=swatch(COM['grey'][700], 'ring') + 'Election-day booths used').add_to(m10)
+    DistrictZoom(gdf_districts).add_to(m10)
+    finish_map(m10)
+
     # --- Dashboard page: one tab per map, each map a full folium page in its own iframe (srcdoc) ----------------------
     # Inactive tabs are hidden with visibility (not display:none) so Leaflet keeps its size and tiles draw correctly.
     tabs = [('Leading party by booth', m5), ('Party primary vote share', m6), ('Early vote centres', m7),
-            ('Districts', m8), ('Preference distribution', m9)]
+            ('Districts', m8), ('Preference distribution', m9), ('Demographics by catchment', m10)]
     t_upd = pd.to_datetime(df_sources.abc_updated.max())
     updated = f'{t_upd.day} {t_upd:%b %Y %H:%M}'
     counted_range = f'{df_sources.counted_pct.min():.0f}-{df_sources.counted_pct.max():.0f}%'   # from the data
@@ -877,7 +1159,8 @@ def build_dashboard(data_dir, district_shp, dop_dir, include_evc=False):
   Shaded areas are each site's Voronoi (nearest-site) area or the district: hover an area for results. Click an area on
   the early vote centre tab to show the districts it counted for, or a district to show its booths and early vote centres.
   The preference distribution tab uses the VEC's final distribution of preferences: hover a district to see where each
-  excluded candidate's votes went.</div>
+  excluded candidate's votes went. The demographics tab shows Census 2021, allocated to election-day booth catchments
+  (Voronoi within each district): choose a variable to shade the catchments by it.</div>
   <nav>{tab_buttons}</nav>
 </header>
 <main>{tab_frames}</main>
@@ -992,6 +1275,10 @@ def main(argv=None):
                                        '(default: newest yymmdd-hhmm folder)')
     ap.add_argument('--district-shp', help=f'District boundary shapefile (default: <project>/{DISTRICT_SHP_REL})')
     ap.add_argument('--dop-dir', help=f'VEC preference distribution folder (default: <project>/{DOP_DIR_REL})')
+    ap.add_argument('--census-dir', help=f'Census 2021 data folder (default: <project>/{CENSUS_DIR_REL})')
+    ap.add_argument('--demog-out', metavar='PATH',
+                    help=f'Also write the Step 10 booth demographics CSV here (it is always written to the data folder '
+                         f'as {DEMOG_FILE})')
     ap.add_argument('--env-file', help=f'.env file holding {ENV_KEY}= (default: <project>/{ENV_FILE_NAME})')
     ap.add_argument('--out', help=f'Encrypted output file (default: <project>/{ENCRYPTED_FILE_NAME})')
     ap.add_argument('--save-plain', nargs='?', const='', metavar='PATH',
@@ -1009,11 +1296,13 @@ def main(argv=None):
             sys.exit(f'No yymmdd-hhmm data folder with {RESULTS_FILE} found in {project_dir}; use --data-dir.')
     district_shp = args.district_shp or os.path.join(project_dir, DISTRICT_SHP_REL)
     dop_dir = args.dop_dir or os.path.join(project_dir, DOP_DIR_REL)
+    census_dir = args.census_dir or os.path.join(project_dir, CENSUS_DIR_REL)
     env_file = args.env_file or os.path.join(project_dir, ENV_FILE_NAME)
     out_file = args.out or os.path.join(project_dir, ENCRYPTED_FILE_NAME)
 
     for path in (os.path.join(data_dir, RESULTS_FILE), os.path.join(data_dir, SOURCES_FILE), district_shp,
-                 *(os.path.join(dop_dir, f) for f in DOP_FILES.values())):
+                 *(os.path.join(dop_dir, f) for f in DOP_FILES.values()),
+                 *(os.path.join(census_dir, f) for f in CENSUS_FILES.values())):
         if not os.path.exists(path):
             sys.exit(f'Missing input: {path}')
 
@@ -1025,7 +1314,8 @@ def main(argv=None):
         sys.exit(f'Use a password of at least {MIN_PASSWORD_LENGTH} characters')
 
     log(f'Data folder: {data_dir}')
-    dashboard_html = build_dashboard(data_dir, district_shp, dop_dir, include_evc=args.include_evc)
+    dashboard_html = build_dashboard(data_dir, district_shp, dop_dir, census_dir, demog_out=args.demog_out,
+                                     include_evc=args.include_evc)
 
     if args.save_plain is not None:
         plain_file = args.save_plain or os.path.join(project_dir, PLAIN_FILE_NAME)

@@ -1,0 +1,20 @@
+variable,label,type,basis,unit,numerator,denominator,definition
+pct_bachelor_plus,Bachelor degree or higher,share,persons,%,G43:non_sch_qual_PostGrad_Dgre_P + G43:non_sch_qual_Gr_Dip_Gr_Crt_P + G43:non_sch_qual_Bchelr_Degree_P,G43:P_15_yrs_over_P,"Postgraduate, graduate diploma/certificate or bachelor degree / persons aged 15+"
+pct_no_post_school,No non-school qualification,share,persons,%,G43:P_15_yrs_over_P - G49B:P_Tot_Total,G43:P_15_yrs_over_P,"Persons aged 15+ not counted in G49 (no non-school qualification, or did not say whether they have one) / persons aged 15+"
+pct_blue_collar,Blue-collar workers,share,persons,%,G60B:P_Tot_TechnicTrades_W + G60B:P_Tot_Mach_oper_drivers + G60B:P_Tot_Labourers,G60B:P_Tot_Tot,Technicians and trades workers + machinery operators and drivers + labourers / employed persons 15+
+pct_professional_manager,Professionals and managers,share,persons,%,G60B:P_Tot_Professionals + G60B:P_Tot_Managers,G60B:P_Tot_Tot,Professionals + managers / employed persons 15+
+median_age,Median age (approx.),median,persons,years,G02:Median_age_persons,,SA1 median age of persons
+median_hh_income_weekly,Median household income (approx.),median,persons,$/week,G02:Median_tot_hhd_inc_weekly,,"SA1 median total household income, weekly"
+median_rent_weekly,Median rent (approx.),median,persons,$/week,G02:Median_rent_weekly,,SA1 median weekly rent (dwellings being rented)
+pct_age_18_34,Aged 18-34,share,persons,%,G04A:Age_yr_18_P + G04A:Age_yr_19_P + G04A:Age_yr_20_24_P + G04A:Age_yr_25_29_P + G04A:Age_yr_30_34_P,G04B:Tot_P,Persons aged 18-34 / total persons
+pct_age_65_plus,Aged 65 and over,share,persons,%,G01:Age_65_74_yr_P + G01:Age_75_84_yr_P + G01:Age_85ov_P,G01:Tot_P_P,Persons aged 65+ / total persons
+pct_born_overseas,Born overseas,share,persons,%,G01:Birthplace_Elsewhere_P,G01:Birthplace_Australia_P + G01:Birthplace_Elsewhere_P,Born outside Australia / persons who stated their country of birth
+pct_non_english_home,Language other than English at home,share,persons,%,G01:Lang_used_home_Oth_Lang_P,G01:Lang_used_home_Eng_only_P + G01:Lang_used_home_Oth_Lang_P,Uses a language other than English at home / persons who stated the language used at home
+pct_no_religion,No religion or secular beliefs,share,persons,%,G14:SB_OSB_NRA_Tot_P,G14:Tot_P - G14:Religious_affiliation_ns_P,"Secular beliefs, other spiritual beliefs or no religious affiliation / persons who stated a religious affiliation (or none)"
+pct_christian,Christian,share,persons,%,G14:Christianity_Tot_P,G14:Tot_P - G14:Religious_affiliation_ns_P,Christianity (all denominations) / persons who stated a religious affiliation (or none)
+pct_renting,Renting,share,dwellings,%,G37:R_Tot_Total,G37:Total_Total - G37:Ten_type_NS_Total,Rented occupied private dwellings / occupied private dwellings that stated their tenure
+pct_flat_apartment,Flat or apartment,share,dwellings,%,G37:Total_DS_Flat_apart,G37:Total_Total - G37:Total_DS_not_stated,Flats or apartments / occupied private dwellings that stated their dwelling structure
+pct_unemployed,Unemployed,share,persons,%,G43:lfs_Unmplyed_lookng_for_wrk_P,G43:lfs_Tot_LF_P,"Unemployed, looking for work / labour force"
+pct_indigenous,Aboriginal and/or Torres Strait Islander,share,persons,%,G01:Indigenous_P_Tot_P,G01:Tot_P_P,Aboriginal and/or Torres Strait Islander persons / total persons
+pct_university_attending,Attending university,share,persons,%,G15:Tert_Uni_other_high_edu_Tot_P,G01:Tot_P_P,Attending university or other higher education / total persons
+pct_aus_citizen,Australian citizens,share,persons,%,G01:Australian_citizen_P,G01:Tot_P_P,Australian citizens / total persons

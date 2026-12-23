@@ -1,4 +1,5 @@
 # Dashboard build (build_encrypted_dashboard.py). The scraper needs only the standard library.
+# census-analysis/prepare_census.py (one-off) also needs openpyxl and pyogrio.
 pandas>=2.0
 geopandas>=1.0
 shapely>=2.1

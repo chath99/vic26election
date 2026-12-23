@@ -13,3 +13,6 @@ vec-preferences/data/raw/
 __pycache__/
 *.pyc
 .venv/
+
+# Raw ABS Census downloads (census-analysis/prepare_census.py): large, re-downloadable
+census-analysis/raw/
