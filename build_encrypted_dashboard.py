@@ -472,13 +472,15 @@ def preference_grid_html(r):
         body += (f'<tr><th style="padding:2px 6px 2px 0;text-align:left;white-space:nowrap">'
                  f'<span style="color:{pref_colour(r["code"][src])}">{html.escape(r["code"][src])}</span>'
                  f' <span style="font-weight:normal;color:{COM["grey"][400]}">{sent:,}</span></th>{tds}</tr>')
-    # Bottom row: the winner, who is never excluded; 100% in their own column, labelled with their first preferences
-    w = r['winner']
-    tds = ''.join(f'<td style="{cell};background:{mix_white(PRIMARY, 1)};color:white">100%</td>' if c == w
-                  else f'<td style="{cell}"></td>' for c in cols)
-    body += (f'<tr style="border-top:1px solid {COM["grey"][300]}"><th style="padding:2px 6px 2px 0;text-align:left;white-space:nowrap">'
-             f'<span style="color:{pref_colour(r["code"][w])}">{html.escape(r["code"][w])}</span>'
-             f' <span style="font-weight:normal;color:{COM["grey"][400]}">{r["first"][w]:,} primary</span></th>{tds}</tr>')
+    # Bottom rows: the runner-up, then the winner. Neither is excluded, so each gets 100% in their own column,
+    # labelled with their first preferences.
+    for k, c0 in enumerate([r['runner_up'], r['winner']]):
+        tds = ''.join(f'<td style="{cell};background:{mix_white(PRIMARY, 1)};color:white">100%</td>' if c == c0
+                      else f'<td style="{cell}"></td>' for c in cols)
+        line = f' style="border-top:1px solid {COM["grey"][300]}"' if k == 0 else ''
+        body += (f'<tr{line}><th style="padding:2px 6px 2px 0;text-align:left;white-space:nowrap">'
+                 f'<span style="color:{pref_colour(r["code"][c0])}">{html.escape(r["code"][c0])}</span>'
+                 f' <span style="font-weight:normal;color:{COM["grey"][400]}">{r["first"][c0]:,} primary</span></th>{tds}</tr>')
     return (f'<table style="font-size:10px;margin-top:6px;border-collapse:collapse">'
             f'<tr><th style="padding:2px 6px 2px 0;text-align:left;font-weight:normal;color:{COM["grey"][400]}">'
             f'From (ballots) &darr; / to &rarr;</th>{head}</tr>{body}</table>')
@@ -498,7 +500,7 @@ def preference_tooltip(d, r):
             f'<br><span style="color:{COM["grey"][400]}">Matches the VEC declared result ({name(r["vec_elected"])}, {html.escape(r["vec_party"])})</span>'
             + preference_grid_html(r) +
             f'<span style="font-size:10px;color:{COM["grey"][400]}">Each row: where that candidate\'s ballot papers went when '
-            f'they were excluded<br>(later rows include preferences they had received). Bottom row: the winner and their '
+            f'they were excluded<br>(later rows include preferences they had received). Bottom rows: the final two and their '
             f'first preferences</span>')
 
 
