@@ -17,7 +17,7 @@ The dashboard has 6 tabs, each holding an interactive Leaflet (folium) map:
 3. **Early vote centres**: Voronoi areas around EVC sites, shaded by the site-total leader. Click an area to show the districts it counted for.
 4. **Districts**: the 88 Assembly districts shaded by leader (booth and EVC votes added up). Click a district to see its booths and EVCs, then click a point to see its Voronoi area.
 5. **Preference distribution**: the 88 districts shaded by the party that wins after preferences, from the VEC's final distribution of preferences (`vec-preferences/`). Hover a district to see the final two, the margin, and a heat map of where each excluded candidate's ballot papers went: rows are the excluded candidates in exclusion order, columns are the candidates they went to, and each cell is the % of that transfer, darker for a bigger share. The bottom two rows are the runner-up and the winner, each at 100% in their own column and labelled with their first preference votes.
-6. **Demographics by catchment**: each election-day booth's catchment (a Voronoi of the district's own booths, clipped to the district) shaded by one 2021 Census variable, picked from a drop-down (bachelor degree or higher, blue-collar workers, median household income, renting and so on). The colours are 5 quantile classes of the chosen variable, and the legend updates with it. Grey means no data (fewer than 100 residents). Hover a catchment for the booth, its district, its residents, the chosen variable in bold and a list of all the variables. See `census-analysis/README.md`.
+6. **Demographics by catchment**: each election-day booth's catchment (a Voronoi of the district's own booths, clipped to the district) shaded by one 2021 Census variable, picked from a drop-down (bachelor degree or higher, blue-collar workers, median household income, renting and so on). The colours are 5 quantile classes of the chosen variable, and the legend updates with it. Grey means no data (fewer than 100 residents). Each booth is a dot coloured by its leading party on primary votes (one layer per party, so they can be switched off). Hover a catchment for the booth, its district, its residents, the chosen variable in bold and a list of all the variables. See `census-analysis/README.md`.
 
 The header note (ABC update time and the counted % range) comes from the data, not from typed-in values.
 
@@ -126,7 +126,7 @@ The script prints a short summary you can check after each refresh:
 * booths not yet reported
 * leaders by booth location (Step 5), by EVC site (Step 7) and by district (Step 8)
 * seats won after preferences, all checked against the VEC (Step 9)
-* Census by catchment (Step 10): booths used, catchments, persons allocated and their % of the Victorian total, and catchments with too few residents
+* Census by catchment (Step 10): booths used, catchments, persons allocated and their % of the Victorian total, catchments with too few residents, and booth dots by leading primary party
 * the dashboard size and the encrypted file size
 
 ## Keeping it in sync with the notebook
