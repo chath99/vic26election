@@ -100,6 +100,7 @@ INITIAL_PARTY = 'ALP'
 # Step 10 demographics by booth catchment (Census 2021)
 DEMOG_MIN_VOTES = 200       # election-day booths with fewer formal votes get no catchment
 DEMOG_MIN_PERSONS = 100     # catchments with fewer usual residents show as missing, not 0
+DEMOG_DOT_RADIUS = 3.5        # booth dots on the demographics tab, coloured by leading primary party
 DEMOG_CLASSES = 5           # quantile classes per variable
 DEMOG_HUE = COM['mid_blue'][800]
 DEMOG_RAMP_MIX = [0.12, 0.3, 0.5, 0.72, 1.0]  # how far each class is from white towards DEMOG_HUE
@@ -1114,10 +1115,17 @@ def build_dashboard(data_dir, district_shp, dop_dir, census_dir, demog_out=None,
     DemogChoropleth({'type': 'FeatureCollection', 'features': feats}, meta, list(var_def.variable).index(INITIAL_DEMOG),
                     name=swatch(DEMOG_HUE, 'box') + 'Census 2021 by booth catchment (choose below)').add_to(m10)
     add_district_outlines(m10)
-    used_pts = demog_booths.drop_duplicates('catchment_id').rename(columns={'lat': 'latitude', 'lon': 'longitude'})
-    CompactPoints(used_pts, None, [2] * len(used_pts), [COM['grey'][700]] * len(used_pts), interactive=False,
-                  stroke=COM['grey'][700], weight=1, fill_opacity=0, show=False,
-                  name=swatch(COM['grey'][700], 'ring') + 'Election-day booths used').add_to(m10)
+    # Booth dots coloured by leading primary party (same leader as the booth maps), one toggleable layer per party
+    used_pts = demog_booths.rename(columns={'lat': 'latitude', 'lon': 'longitude'})
+    dot_lead = used_pts.booth_id.map(row_lead)
+    assert dot_lead.notna().all(), 'a booth used for a catchment has no results'
+    for p, n in dot_lead.value_counts().items():
+        pts = used_pts[dot_lead == p]
+        colour = PARTY_COLOURS.get(p, MINOR_PARTY_COLOUR)
+        CompactPoints(pts, None, [DEMOG_DOT_RADIUS] * len(pts), [colour] * len(pts), interactive=False,
+                      stroke='white', weight=1.3, fill_opacity=1,
+                      name=swatch(colour) + f'{p} leads on primaries ({n:,} booths)').add_to(m10)
+    log(f'Step 10 booth dots by leading primary party: {dot_lead.value_counts().to_dict()}')
     DistrictZoom(gdf_districts).add_to(m10)
     finish_map(m10)
 
