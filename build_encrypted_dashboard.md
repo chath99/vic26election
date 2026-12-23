@@ -15,7 +15,7 @@ The dashboard has 5 tabs, each holding an interactive Leaflet (folium) map:
 2. **Party primary vote share**: the same areas shaded by one party's share (ALP, LIB, GRN, NAT, ONP or Other), picked from a drop-down.
 3. **Early vote centres**: Voronoi areas around EVC sites, shaded by the site-total leader. Click an area to show the districts it counted for.
 4. **Districts**: the 88 Assembly districts shaded by leader (booth and EVC votes added up). Click a district to see its booths and EVCs, then click a point to see its Voronoi area.
-5. **Preference distribution**: the 88 districts shaded by the party that wins after preferences, from the VEC's final distribution of preferences (`vec-preferences/`). Hover a district to see the final two, the margin, and a heat map of where each excluded candidate's ballot papers went: rows are the excluded candidates in exclusion order, columns are the candidates they went to, and each cell is the % of that transfer, darker for a bigger share.
+5. **Preference distribution**: the 88 districts shaded by the party that wins after preferences, from the VEC's final distribution of preferences (`vec-preferences/`). Hover a district to see the final two, the margin, and a heat map of where each excluded candidate's ballot papers went: rows are the excluded candidates in exclusion order, columns are the candidates they went to, and each cell is the % of that transfer, darker for a bigger share. The bottom row is the winner, at 100% in their own column, labelled with their first preference votes.
 
 The header note (ABC update time and the counted % range) comes from the data, not from typed-in values.
 
