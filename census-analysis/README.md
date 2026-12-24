@@ -2,7 +2,7 @@
 
 Data for the dashboard's **Demographics by catchment** tab (Step 10 of `build_encrypted_dashboard.py`). It gives each election-day booth a catchment and attaches 2021 Census figures to it. The build writes one table of booths x demographics, `booth_demographics_2021.csv`, which joins to the ABC results on `electorate_code` + `booth_id`.
 
-`correlate_primaries.py` joins that table to the booth results and draws correlation charts (see [Correlation charts](#correlation-charts)). Nothing else here joins election results.
+`correlate_primaries.py` joins that table to the booth results and draws correlation charts (see [Correlation charts](#correlation-charts)). `regress_primaries.py` runs a within-district regression on the same join (see [Regression](#regression)). Nothing else here joins election results.
 
 ## Files
 
@@ -14,7 +14,8 @@ Data for the dashboard's **Demographics by catchment** tab (Step 10 of `build_en
 | `data/census_variables.csv` | The variable list (label, type, basis, unit, numerator, denominator, definition), written from `VARIABLES`. The build reads it, so a new variable needs no change to the build |
 | `raw/` | The ABS downloads (git-ignored) |
 | `correlate_primaries.py` | Correlation charts and tables: Census variables v. Greens, Labor, Liberal and One Nation primary votes by booth |
-| `output/` | What `correlate_primaries.py` writes (git-ignored: it holds election results) |
+| `regress_primaries.py` | Within-district regression of booth primary vote on seven Census variables, with robustness checks |
+| `output/` | What `correlate_primaries.py` and `regress_primaries.py` write (git-ignored: it holds election results) |
 
 ## Sources and licence
 
@@ -107,3 +108,14 @@ The scrape folder needs `vic2026_booth_results_long.csv` and `booth_demographics
 | `booth_demog_primaries.csv` | The joined booth table behind all of the above |
 
 A party is left out in districts where it didn't run (from `vec-preferences/data/vic2026_dop_counts.csv`). It is also left out at the few booths where it was outside the ABC's top five. These are correlations between areas, not people, and many variables move together (education, occupation, income and rent), so they can't say which one is doing the work. Election-day booths are only about 35% of the vote.
+
+## Regression
+
+`regress_primaries.py` fits one weighted least squares model per party group (Greens, Labor, Coalition, One Nation, Others) of booth primary vote on seven standardised Census variables (bachelor degree+, log household income, aged 65+, non-English at home, renting, no religion, unemployed), with district fixed effects and district-clustered errors. It then runs the robustness checks: predictor swaps and VIFs, squared terms, a fractional multinomial logit, Moran's I and Conley spatial errors, drop-one-district, metro v. regional, out-of-sample prediction by district, weighting, vote cutoff, growth areas and missing-share bounds. The script's docstring describes each one.
+
+```sh
+pip install matplotlib scipy statsmodels
+python3 census-analysis/regress_primaries.py <scrape folder>
+```
+
+It takes about 90 seconds (most of it is 200 bootstrap draws of the logit; `--boot` changes that). Tables, `results.json` and charts 1 to 6 go to `census-analysis/output/regression/` (change with `--out`), which is git-ignored.
