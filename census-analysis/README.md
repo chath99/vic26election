@@ -2,7 +2,7 @@
 
 Data for the dashboard's **Demographics by catchment** tab (Step 10 of `build_encrypted_dashboard.py`). It gives each election-day booth a catchment and attaches 2021 Census figures to it. The build writes one table of booths x demographics, `booth_demographics_2021.csv`, which joins to the ABC results on `electorate_code` + `booth_id`.
 
-There is no correlation or regression here, and no election results are joined.
+`correlate_primaries.py` joins that table to the booth results and draws correlation charts (see [Correlation charts](#correlation-charts)). Nothing else here joins election results.
 
 ## Files
 
@@ -13,6 +13,8 @@ There is no correlation or regression here, and no election results are joined.
 | `data/mb_2021_vic.csv` | One row per Victorian mesh block: `MB_CODE_2021`, `SA1_CODE_2021`, `persons`, `dwellings`, and `x`, `y`: a point inside the mesh block (`representative_point`) in EPSG:7899 (GDA2020 Vicgrid, metres). Blank for the 3 non-spatial mesh blocks (no usual address, migratory, offshore). No polygons are kept |
 | `data/census_variables.csv` | The variable list (label, type, basis, unit, numerator, denominator, definition), written from `VARIABLES`. The build reads it, so a new variable needs no change to the build |
 | `raw/` | The ABS downloads (git-ignored) |
+| `correlate_primaries.py` | Correlation charts and tables: Census variables v. Greens, Labor, Liberal and One Nation primary votes by booth |
+| `output/` | What `correlate_primaries.py` writes (git-ignored: it holds election results) |
 
 ## Sources and licence
 
@@ -84,3 +86,24 @@ python3 census-analysis/prepare_census.py
 ```
 
 This takes about 15 seconds. It overwrites the three CSVs in `data/`. Commit them; the refresh workflow rebuilds the dashboard when they change.
+
+## Correlation charts
+
+`correlate_primaries.py` compares every variable with the Greens, Labor, Liberal and One Nation primary votes at election-day booths. It needs `matplotlib` and `scipy`, which the dashboard build doesn't:
+
+```sh
+pip install matplotlib scipy
+python3 census-analysis/correlate_primaries.py <scrape folder>
+```
+
+The scrape folder needs `vic2026_booth_results_long.csv` and `booth_demographics_2021.csv`. The build writes the second one there, or pass it with `--demog`. Each refresh run's workflow artifact holds both. Outputs go to `census-analysis/output/` (change with `--out`):
+
+| File | What it shows |
+| --- | --- |
+| `1_heatmap.png` | Pearson r for every variable x party: across all booths, and within districts (district averages removed, which strips out candidate and incumbency effects) |
+| `2_profiles.png` | Each party's primary vote across fifths of six key variables, weighted by formal votes |
+| `3_scatter.png` | Each party's two strongest relationships, booth by booth, with the average of each twentieth of booths |
+| `correlations.csv` | Statewide Pearson, within-district Pearson and statewide Spearman for every variable x party |
+| `booth_demog_primaries.csv` | The joined booth table behind all of the above |
+
+A party is left out in districts where it didn't run (from `vec-preferences/data/vic2026_dop_counts.csv`). It is also left out at the few booths where it was outside the ABC's top five. These are correlations between areas, not people, and many variables move together (education, occupation, income and rent), so they can't say which one is doing the work. Election-day booths are only about 35% of the vote.

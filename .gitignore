@@ -16,3 +16,5 @@ __pycache__/
 
 # Raw ABS Census downloads (census-analysis/prepare_census.py): large, re-downloadable
 census-analysis/raw/
+# Correlation charts and tables (census-analysis/correlate_primaries.py): hold election results
+census-analysis/output/
