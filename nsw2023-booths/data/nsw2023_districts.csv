@@ -1,0 +1,94 @@
+district,slug,tcp_party_1,tcp_party_2,n_election_day_booths,n_early_voting_centres,n_candidates,url
+Ryde,ryde,Liberal,Labor,27,4,5,https://sondagio.com/en/nsw-election-2027/booths/ryde/
+Holsworthy,holsworthy,Liberal,Labor,26,4,5,https://sondagio.com/en/nsw-election-2027/booths/holsworthy/
+Pittwater,pittwater,Liberal,Scruby (Ind.),21,3,5,https://sondagio.com/en/nsw-election-2027/booths/pittwater/
+Kiama,kiama,Ward (Ind.),Labor,23,4,5,https://sondagio.com/en/nsw-election-2027/booths/kiama/
+Oatley,oatley,Liberal,Labor,24,2,5,https://sondagio.com/en/nsw-election-2027/booths/oatley/
+Albury,albury,Liberal,Labor,31,5,7,https://sondagio.com/en/nsw-election-2027/booths/albury/
+Auburn,auburn,Labor,Liberal,22,3,6,https://sondagio.com/en/nsw-election-2027/booths/auburn/
+Badgerys Creek,badgerys-creek,Liberal,Labor,29,4,5,https://sondagio.com/en/nsw-election-2027/booths/badgerys-creek/
+Ballina,ballina,Greens,Nationals,22,3,5,https://sondagio.com/en/nsw-election-2027/booths/ballina/
+Balmain,balmain,Greens,Labor,26,7,5,https://sondagio.com/en/nsw-election-2027/booths/balmain/
+Bankstown,bankstown,Labor,Liberal,27,3,8,https://sondagio.com/en/nsw-election-2027/booths/bankstown/
+Barwon,barwon,Butler (Ind.),Nationals,45,9,8,https://sondagio.com/en/nsw-election-2027/booths/barwon/
+Bathurst,bathurst,Nationals,Labor,40,6,8,https://sondagio.com/en/nsw-election-2027/booths/bathurst/
+Bega,bega,Labor,Liberal,33,6,7,https://sondagio.com/en/nsw-election-2027/booths/bega/
+Blacktown,blacktown,Labor,Liberal,24,3,7,https://sondagio.com/en/nsw-election-2027/booths/blacktown/
+Blue Mountains,blue-mountains,Labor,Liberal,24,3,6,https://sondagio.com/en/nsw-election-2027/booths/blue-mountains/
+Cabramatta,cabramatta,Labor,Liberal,23,3,6,https://sondagio.com/en/nsw-election-2027/booths/cabramatta/
+Camden,camden,Labor,Liberal,24,4,5,https://sondagio.com/en/nsw-election-2027/booths/camden/
+Campbelltown,campbelltown,Labor,Liberal,26,2,8,https://sondagio.com/en/nsw-election-2027/booths/campbelltown/
+Canterbury,canterbury,Labor,Liberal,24,4,6,https://sondagio.com/en/nsw-election-2027/booths/canterbury/
+Castle Hill,castle-hill,Liberal,Labor,29,3,6,https://sondagio.com/en/nsw-election-2027/booths/castle-hill/
+Cessnock,cessnock,Labor,One Nation,28,3,7,https://sondagio.com/en/nsw-election-2027/booths/cessnock/
+Charlestown,charlestown,Labor,Liberal,29,4,4,https://sondagio.com/en/nsw-election-2027/booths/charlestown/
+Clarence,clarence,Nationals,Labor,39,3,8,https://sondagio.com/en/nsw-election-2027/booths/clarence/
+Coffs Harbour,coffs-harbour,Nationals,Labor,23,3,7,https://sondagio.com/en/nsw-election-2027/booths/coffs-harbour/
+Coogee,coogee,Labor,Liberal,26,3,6,https://sondagio.com/en/nsw-election-2027/booths/coogee/
+Cootamundra,cootamundra,Nationals,Labor,48,7,7,https://sondagio.com/en/nsw-election-2027/booths/cootamundra/
+Cronulla,cronulla,Liberal,Labor,24,3,6,https://sondagio.com/en/nsw-election-2027/booths/cronulla/
+Davidson,davidson,Liberal,Labor,28,4,5,https://sondagio.com/en/nsw-election-2027/booths/davidson/
+Drummoyne,drummoyne,Liberal,Labor,22,3,4,https://sondagio.com/en/nsw-election-2027/booths/drummoyne/
+Dubbo,dubbo,Nationals,Labor,23,5,6,https://sondagio.com/en/nsw-election-2027/booths/dubbo/
+East Hills,east-hills,Labor,Liberal,23,4,4,https://sondagio.com/en/nsw-election-2027/booths/east-hills/
+Epping,epping,Liberal,Labor,24,3,6,https://sondagio.com/en/nsw-election-2027/booths/epping/
+Fairfield,fairfield,Labor,Liberal,25,4,7,https://sondagio.com/en/nsw-election-2027/booths/fairfield/
+Gosford,gosford,Labor,Liberal,30,3,7,https://sondagio.com/en/nsw-election-2027/booths/gosford/
+Goulburn,goulburn,Liberal,Labor,38,4,5,https://sondagio.com/en/nsw-election-2027/booths/goulburn/
+Granville,granville,Labor,Liberal,27,4,6,https://sondagio.com/en/nsw-election-2027/booths/granville/
+Hawkesbury,hawkesbury,Liberal,Labor,37,2,8,https://sondagio.com/en/nsw-election-2027/booths/hawkesbury/
+Heathcote,heathcote,Labor,Liberal,27,5,6,https://sondagio.com/en/nsw-election-2027/booths/heathcote/
+Heffron,heffron,Labor,Liberal,30,6,7,https://sondagio.com/en/nsw-election-2027/booths/heffron/
+Hornsby,hornsby,Liberal,Labor,34,3,8,https://sondagio.com/en/nsw-election-2027/booths/hornsby/
+Keira,keira,Labor,Liberal,31,3,4,https://sondagio.com/en/nsw-election-2027/booths/keira/
+Kellyville,kellyville,Liberal,Labor,23,3,5,https://sondagio.com/en/nsw-election-2027/booths/kellyville/
+Kogarah,kogarah,Labor,Liberal,31,3,4,https://sondagio.com/en/nsw-election-2027/booths/kogarah/
+Lake Macquarie,lake-macquarie,Piper (Ind.),Labor,28,3,6,https://sondagio.com/en/nsw-election-2027/booths/lake-macquarie/
+Lane Cove,lane-cove,Liberal,Labor,29,3,5,https://sondagio.com/en/nsw-election-2027/booths/lane-cove/
+Leppington,leppington,Labor,Liberal,25,2,5,https://sondagio.com/en/nsw-election-2027/booths/leppington/
+Lismore,lismore,Labor,Nationals,48,5,8,https://sondagio.com/en/nsw-election-2027/booths/lismore/
+Liverpool,liverpool,Labor,Liberal,24,4,6,https://sondagio.com/en/nsw-election-2027/booths/liverpool/
+Londonderry,londonderry,Labor,Liberal,29,4,5,https://sondagio.com/en/nsw-election-2027/booths/londonderry/
+Macquarie Fields,macquarie-fields,Labor,Liberal,24,4,6,https://sondagio.com/en/nsw-election-2027/booths/macquarie-fields/
+Maitland,maitland,Labor,Liberal,23,3,7,https://sondagio.com/en/nsw-election-2027/booths/maitland/
+Manly,manly,Liberal,Hackman (Ind.),21,3,7,https://sondagio.com/en/nsw-election-2027/booths/manly/
+Maroubra,maroubra,Labor,Liberal,20,3,6,https://sondagio.com/en/nsw-election-2027/booths/maroubra/
+Miranda,miranda,Liberal,Labor,30,5,5,https://sondagio.com/en/nsw-election-2027/booths/miranda/
+Monaro,monaro,Labor,Nationals,28,6,7,https://sondagio.com/en/nsw-election-2027/booths/monaro/
+Mount Druitt,mount-druitt,Labor,Liberal,23,2,4,https://sondagio.com/en/nsw-election-2027/booths/mount-druitt/
+Murray,murray,Dalton (Ind.),Nationals,44,7,10,https://sondagio.com/en/nsw-election-2027/booths/murray/
+Myall Lakes,myall-lakes,Nationals,Labor,33,3,6,https://sondagio.com/en/nsw-election-2027/booths/myall-lakes/
+Newcastle,newcastle,Labor,Liberal,29,4,6,https://sondagio.com/en/nsw-election-2027/booths/newcastle/
+Newtown,newtown,Greens,Labor,33,7,4,https://sondagio.com/en/nsw-election-2027/booths/newtown/
+North Shore,north-shore,Liberal,Conway (Ind.),27,6,7,https://sondagio.com/en/nsw-election-2027/booths/north-shore/
+Northern Tablelands,northern-tablelands,Nationals,Labor,41,4,10,https://sondagio.com/en/nsw-election-2027/booths/northern-tablelands/
+Orange,orange,Donato (Ind.),Nationals,39,4,8,https://sondagio.com/en/nsw-election-2027/booths/orange/
+Oxley,oxley,Nationals,Labor,42,5,7,https://sondagio.com/en/nsw-election-2027/booths/oxley/
+Parramatta,parramatta,Labor,Liberal,26,3,5,https://sondagio.com/en/nsw-election-2027/booths/parramatta/
+Penrith,penrith,Labor,Liberal,24,3,7,https://sondagio.com/en/nsw-election-2027/booths/penrith/
+Port Macquarie,port-macquarie,Liberal,Nationals,28,4,8,https://sondagio.com/en/nsw-election-2027/booths/port-macquarie/
+Port Stephens,port-stephens,Labor,Liberal,26,3,7,https://sondagio.com/en/nsw-election-2027/booths/port-stephens/
+Prospect,prospect,Labor,Liberal,24,4,5,https://sondagio.com/en/nsw-election-2027/booths/prospect/
+Riverstone,riverstone,Labor,Liberal,20,4,6,https://sondagio.com/en/nsw-election-2027/booths/riverstone/
+Rockdale,rockdale,Labor,Liberal,25,2,4,https://sondagio.com/en/nsw-election-2027/booths/rockdale/
+Shellharbour,shellharbour,Labor,Homer (Ind.),21,4,7,https://sondagio.com/en/nsw-election-2027/booths/shellharbour/
+South Coast,south-coast,Labor,Liberal,26,3,6,https://sondagio.com/en/nsw-election-2027/booths/south-coast/
+Strathfield,strathfield,Labor,Liberal,27,5,5,https://sondagio.com/en/nsw-election-2027/booths/strathfield/
+Summer Hill,summer-hill,Labor,Greens,24,2,5,https://sondagio.com/en/nsw-election-2027/booths/summer-hill/
+Swansea,swansea,Labor,Liberal,25,5,5,https://sondagio.com/en/nsw-election-2027/booths/swansea/
+Sydney,sydney,Greenwich (Ind.),Labor,22,12,5,https://sondagio.com/en/nsw-election-2027/booths/sydney/
+Tamworth,tamworth,Nationals,Rodda (Ind.),36,4,8,https://sondagio.com/en/nsw-election-2027/booths/tamworth/
+Terrigal,terrigal,Liberal,Labor,24,4,4,https://sondagio.com/en/nsw-election-2027/booths/terrigal/
+The Entrance,the-entrance,Labor,Liberal,25,3,6,https://sondagio.com/en/nsw-election-2027/booths/the-entrance/
+Tweed,tweed,Nationals,Labor,22,4,6,https://sondagio.com/en/nsw-election-2027/booths/tweed/
+Upper Hunter,upper-hunter,Nationals,Labor,41,7,7,https://sondagio.com/en/nsw-election-2027/booths/upper-hunter/
+Vaucluse,vaucluse,Liberal,Freyer (Ind.),26,3,7,https://sondagio.com/en/nsw-election-2027/booths/vaucluse/
+Wagga Wagga,wagga-wagga,McGirr (Ind.),Nationals,29,3,7,https://sondagio.com/en/nsw-election-2027/booths/wagga-wagga/
+Wahroonga,wahroonga,Liberal,Labor,30,4,5,https://sondagio.com/en/nsw-election-2027/booths/wahroonga/
+Wakehurst,wakehurst,Regan (Ind.),Liberal,26,4,6,https://sondagio.com/en/nsw-election-2027/booths/wakehurst/
+Wallsend,wallsend,Labor,Liberal,30,4,7,https://sondagio.com/en/nsw-election-2027/booths/wallsend/
+Willoughby,willoughby,Liberal,Penn (Ind.),25,5,5,https://sondagio.com/en/nsw-election-2027/booths/willoughby/
+Winston Hills,winston-hills,Liberal,Labor,28,5,4,https://sondagio.com/en/nsw-election-2027/booths/winston-hills/
+Wollondilly,wollondilly,Hannan (Ind.),Liberal,26,3,6,https://sondagio.com/en/nsw-election-2027/booths/wollondilly/
+Wollongong,wollongong,Labor,Liberal,28,4,4,https://sondagio.com/en/nsw-election-2027/booths/wollongong/
+Wyong,wyong,Labor,Liberal,26,3,5,https://sondagio.com/en/nsw-election-2027/booths/wyong/
