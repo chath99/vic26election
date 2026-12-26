@@ -1,6 +1,6 @@
 # vic26election
 
-Password-protected dashboard of 2026 Victorian state election results by polling booth, served with GitHub Pages from `index.html`.
+Password-protected dashboard of state election results by polling booth, served with GitHub Pages from `index.html`: the 2026 Victorian election and the 2023 NSW election. Buttons on the left switch state; each state has the same six tabs on top.
 
 ## How it updates
 
@@ -8,8 +8,9 @@ The **Refresh dashboard** workflow (`.github/workflows/refresh-dashboard.yml`) r
 
 1. scrapes booth results for all 88 seats from the ABC's "Polling place results" maps (`abc-scraper/vic2026_booth_scraper.py`)
 2. stops there if none of the ABC data, the VEC preference data, the Census data and the build script has changed since the last build (compared using `.data-hash`)
-3. builds the encrypted dashboard (`build_encrypted_dashboard.py`) into `index.html`
-4. commits `index.html` and `.data-hash` to `main`, which redeploys GitHub Pages
+3. prepares the NSW 2023 data (`nsw-2023/prepare_nsw_results.py`, into the runner's temp folder; if that fails the dashboard is built without NSW)
+4. builds the encrypted dashboard (`build_encrypted_dashboard.py`) into `index.html`
+5. commits `index.html` and `.data-hash` to `main`, which redeploys GitHub Pages
 
 Scheduled refreshes end after **31 Dec 2026** (Melbourne time). The first scheduled run after that date disables the workflow, so it stops running. Until the workflow is disabled, runs you start by hand still refresh the dashboard after 31 Dec. To keep it going longer, change `END_DATE` near the top of the workflow file, and re-enable the workflow on the Actions tab if it has already been disabled.
 
@@ -42,6 +43,9 @@ Go to Actions, then **Refresh dashboard**, then **Run workflow**. Tick **force**
 | `census-analysis/` | 2021 Census prep script and data (SA1 counts, mesh block points, variable list) for the demographics tab; see its README |
 | `build_encrypted_dashboard.py` | Builds and encrypts the dashboard; see `build_encrypted_dashboard.md` |
 | `STATE_ASSEMBLY_2022/` | 2022 Assembly district boundaries (Vicmap, GDA2020 Vicgrid), reused for 2026 |
+| `NSW_SED_2021/` | NSW district boundaries, 2021 redistribution, used in 2023 (Spatial Services NSW, GDA2020 NSW Lambert) |
+| `nsw2023-booths/` | NSW 2023 first preferences and two-candidate-preferred by booth |
+| `nsw-2023/` | NSW booth locations and the script that prepares the NSW data for the build; see its README for what the NSW view has so far |
 | `requirements.txt` | Python packages for the build |
 | `.github/workflows/refresh-dashboard.yml` | The scheduled refresh |
 
@@ -54,4 +58,4 @@ python3 abc-scraper/vic2026_booth_scraper.py "$OUT"
 DASHBOARD_PASSWORD='...' python3 build_encrypted_dashboard.py --data-dir "$OUT"
 ```
 
-Scrape folders (`yymmdd-hhmm/`), `census-analysis/raw/`, `variables.env` and the unencrypted `2026 polling booth maps.html` are git-ignored, so they can't be committed by accident.
+Scrape folders (`yymmdd-hhmm/`), `census-analysis/raw/`, `variables.env` and the unencrypted `polling booth maps.html` are git-ignored, so they can't be committed by accident.

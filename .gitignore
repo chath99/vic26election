@@ -9,6 +9,7 @@ vec-preferences/data/raw/
 
 # Unencrypted dashboard (--save-plain): never publish
 2026 polling booth maps.html
+polling booth maps.html
 
 __pycache__/
 *.pyc
@@ -18,3 +19,7 @@ __pycache__/
 census-analysis/raw/
 # Correlation charts and tables (census-analysis/correlate_primaries.py): hold election results
 census-analysis/output/
+
+# NSW 2023: prepared results (nsw-2023/prepare_nsw_results.py) and the Spatial Services NSW download cache
+nsw-2023/data/
+nsw-2023/raw/

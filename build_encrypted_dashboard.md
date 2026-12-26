@@ -1,16 +1,22 @@
 # build_encrypted_dashboard.py
 
-Builds the password-protected **2026 Victorian state election polling booth dashboard** (`index.html`, for GitHub Pages) from an ABC booth-results scrape. It's a standalone version of the `2026 polling booth analysis` notebook: it runs the same steps (Steps 5-8 maps and both export cells), but you don't need to open or run the notebook.
+Builds the password-protected **state election polling booth dashboard** (2026 Victorian election, plus the 2023 NSW election when `--nsw-data-dir` is given) (`index.html`, for GitHub Pages) from an ABC booth-results scrape. It's a standalone version of the `2026 polling booth analysis` notebook: it runs the same steps (Steps 5-8 maps and both export cells), but you don't need to open or run the notebook.
 
 ## What it produces
 
 | File | Default location | Publish? |
 | --- | --- | --- |
 | `index.html`: the encrypted unlock page (about 4.3 MB) | project folder | Yes, upload this one to GitHub Pages |
-| `2026 polling booth maps.html`: the unencrypted dashboard (about 27 MB) | project folder, only written with `--save-plain` | No |
+| `polling booth maps.html`: the unencrypted dashboard (about 27 MB for VIC, 56 MB with NSW) | project folder, only written with `--save-plain` | No |
 | `booth_demographics_2021.csv`: booths x Census 2021 demographics (Step 10) | the data folder, and `--demog-out` if given | No (the repo is public; the workflow keeps it in the scrape artifact) |
 
-The dashboard has 6 tabs, each holding an interactive Leaflet (folium) map:
+## Two states
+
+Buttons on the left switch between **VIC 2026** and **NSW 2023**; the same six tabs run along the top for each, and the chosen tab stays open when you switch. Everything that differs between the states (CRS, map centre, district count, file names, labels, drop-down parties) is in a `StateConfig` (`VIC` and `NSW` near the top of the script); `build_dashboard(cfg, ...)` builds one state's tabs and `dashboard_page` puts the page together. Only the opening state's maps render on load; the other state's render the first time it is picked.
+
+Both states read the same CSV layout (`*_booth_results_long.csv` and `*_booth_map_sources.csv`, as the ABC scrape writes them). For NSW those come from `nsw-2023/prepare_nsw_results.py` (see `nsw-2023/README.md`). Until the NSWEC and ABS data are in, NSW uses stopgaps: exact district first preferences (`nsw2023_district_fp.csv`) for the Districts tab, the final two-candidate-preferred result (`nsw2023_tcp_summary.csv`) in place of the full distribution of preferences, and a note on the early vote centres and demographics tabs. When the DOP files (`nsw2023_dop_*.csv`, VEC layout, with `Exhausted` as a `to_candidate` for papers with no further preference) or the NSW Census files are present, the full tabs are built instead. The NSW outline has a real hole (the ACT), so the sliver checks only reject holes under 10 km².
+
+The tabs, each holding an interactive Leaflet (folium) map:
 
 1. **Leading party by booth**: Voronoi (nearest-booth) areas around election-day booth locations, shaded by the leading party. Hover an area to see the booth's results bar chart.
 2. **Party primary vote share**: the same areas shaded by one party's share (ALP, LIB, GRN, NAT, ONP or Other), picked from a drop-down.
@@ -109,11 +115,12 @@ python3 build_encrypted_dashboard.py --data-dir 261203-0923
 | `--data-dir DIR` | newest `yymmdd-hhmm` folder | Scrape folder (absolute, or relative to the project folder) |
 | `--district-shp PATH` | `STATE_ASSEMBLY_2022/STATE_ASSEMBLY_2022.shp` | District boundaries |
 | `--dop-dir DIR` | `vec-preferences/data` | VEC distribution of preferences CSVs |
-| `--census-dir DIR` | `census-analysis/data` | Census 2021 CSVs for the demographics tab |
+| `--census-dir DIR` | `census-analysis/data` | Census 2021 CSVs for the demographics tab (both states) |
+| `--nsw-data-dir DIR` | off | NSW 2023 data folder from `nsw-2023/prepare_nsw_results.py`. Without it the NSW button is disabled |
 | `--demog-out PATH` | off | Also write `booth_demographics_2021.csv` here (it always goes in the data folder) |
 | `--env-file PATH` | `variables.env` | File holding `DASHBOARD_PASSWORD=` |
 | `--out PATH` | `index.html` | Encrypted output |
-| `--save-plain [PATH]` | off (path defaults to `2026 polling booth maps.html`) | Also save the unencrypted dashboard. Don't publish it |
+| `--save-plain [PATH]` | off (path defaults to `polling booth maps.html`) | Also save the unencrypted dashboard. Don't publish it |
 | `--include-evc` | off | Add EVCs to the Step 5/6 booth maps |
 
 ## Output log
