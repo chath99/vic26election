@@ -95,13 +95,29 @@ jobs:
             ${{ steps.scrape.outputs.data_dir }}/*.csv
           retention-days: 30
 
+      - name: Prepare NSW 2023 results
+        id: nsw
+        # NSW 2023 is final, but its CSVs are rebuilt each run (into the runner's temp folder, never committed) from the
+        # booth results in nsw2023-booths/ and the booth locations in nsw-2023/. If this fails (it reads the ABC's NSW
+        # 2023 results page), the dashboard is built without NSW rather than not at all.
+        run: |
+          NSW_DIR="$RUNNER_TEMP/nsw2023"
+          if python3 nsw-2023/prepare_nsw_results.py "$NSW_DIR"; then
+            echo "args=--nsw-data-dir $NSW_DIR" >> "$GITHUB_OUTPUT"
+            echo "files=$NSW_DIR/*.csv" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::NSW 2023 data could not be prepared; building without the NSW tabs."
+          fi
+
       - name: Has the data changed?
         id: changed
         run: |
           DATA_DIR="${{ steps.scrape.outputs.data_dir }}"
-          # Also hash the VEC preference data, the Census data and the build script, so a change to either rebuilds the dashboard
+          # Also hash the VEC preference data, the Census data, the NSW data and the build script, so a change to any of
+          # them rebuilds the dashboard
           NEW=$(cat "$DATA_DIR/vic2026_booth_results_long.csv" "$DATA_DIR/vic2026_booth_map_sources.csv" \
-                    vec-preferences/data/*.csv census-analysis/data/*.csv build_encrypted_dashboard.py | sha256sum | cut -d' ' -f1)
+                    vec-preferences/data/*.csv census-analysis/data/*.csv ${{ steps.nsw.outputs.files }} \
+                    NSW_SED_2021/*.shp build_encrypted_dashboard.py | sha256sum | cut -d' ' -f1)
           OLD=$(cat .data-hash 2>/dev/null || true)
           echo "hash=$NEW" >> "$GITHUB_OUTPUT"
           if [ "$NEW" = "$OLD" ] && [ "${{ inputs.force }}" != "true" ]; then
@@ -115,7 +131,7 @@ jobs:
         if: steps.changed.outputs.changed == 'true'
         env:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
-        run: python3 build_encrypted_dashboard.py --data-dir "${{ steps.scrape.outputs.data_dir }}" --out index.html
+        run: python3 build_encrypted_dashboard.py --data-dir "${{ steps.scrape.outputs.data_dir }}" ${{ steps.nsw.outputs.args }} --out index.html
 
       - name: Commit and push
         if: steps.changed.outputs.changed == 'true'
